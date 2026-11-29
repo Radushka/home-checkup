@@ -66,6 +66,7 @@ def _checkup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 @callback
 def ws_report(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     if checkup := _checkup(hass, connection, msg):
+        checkup.fresh()  # the page was opened: what was solved meanwhile leaves now
         connection.send_result(msg["id"], _report(checkup, connection))
 
 

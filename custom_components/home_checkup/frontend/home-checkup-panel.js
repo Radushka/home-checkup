@@ -89,6 +89,12 @@ const WORDS = {
     "First": "D’abord",
     "Release notes": "Notes de version",
     "This week": "Cette semaine",
+    "Overview": "Vue d’ensemble",
+    "On a wide screen the page now has a menu on the left. Pick a check to see only that part.": "Sur un grand écran, la page a maintenant un menu à gauche. Choisissez un contrôle pour ne voir que cette partie.",
+    "More": "Autres",
+    "All good here.": "Tout va bien ici.",
+    "Taken care of": "Réglé",
+    "When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.": "Quand vous réglez quelque chose, cela quitte la page tout de suite. Une ligne discrète nomme ce qui a été réglé, pendant un jour.",
     "Gone this week: {names}.": "Réglé cette semaine : {names}.",
     "New this week: {names}.": "Nouveau cette semaine : {names}.",
     "and {n} more": "et {n} de plus",
@@ -496,6 +502,12 @@ const WORDS = {
     "First": "Zuerst",
     "Release notes": "Versionshinweise",
     "This week": "Diese Woche",
+    "Overview": "Übersicht",
+    "On a wide screen the page now has a menu on the left. Pick a check to see only that part.": "Auf einem breiten Bildschirm hat die Seite jetzt links ein Menü. Wählen Sie eine Prüfung, um nur diesen Teil zu sehen.",
+    "More": "Weitere",
+    "All good here.": "Hier ist alles in Ordnung.",
+    "Taken care of": "Erledigt",
+    "When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.": "Wenn Sie etwas lösen, verschwindet es sofort von der Seite. Eine ruhige Zeile nennt einen Tag lang, was erledigt wurde.",
     "Gone this week: {names}.": "Diese Woche erledigt: {names}.",
     "New this week: {names}.": "Neu in dieser Woche: {names}.",
     "and {n} more": "und {n} weitere",
@@ -903,6 +915,12 @@ const WORDS = {
     "First": "Primero",
     "Release notes": "Notas de la versión",
     "This week": "Esta semana",
+    "Overview": "Resumen",
+    "On a wide screen the page now has a menu on the left. Pick a check to see only that part.": "En una pantalla ancha, la página tiene ahora un menú a la izquierda. Elija una comprobación para ver solo esa parte.",
+    "More": "Más",
+    "All good here.": "Todo bien aquí.",
+    "Taken care of": "Resuelto",
+    "When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.": "Cuando resuelve algo, sale de la página al momento. Una línea discreta nombra lo resuelto, durante un día.",
     "Gone this week: {names}.": "Resuelto esta semana: {names}.",
     "New this week: {names}.": "Nuevo esta semana: {names}.",
     "and {n} more": "y {n} más",
@@ -1230,6 +1248,12 @@ const WORDS = {
 /** What is new, newest first. It travels inside the version: nothing is fetched. Each line: the words, the card it
  *  jumps to, and what to say when this home has nothing for it. */
 const NEWS = [
+  ["0.6.27", [
+    ["On a wide screen the page now has a menu on the left. Pick a check to see only that part.", "", ""],
+  ]],
+  ["0.6.26", [
+    ["When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.", "", ""],
+  ]],
   ["0.6.25", [
     ["\"What fills the history\" now keeps counting when Home Assistant restarts.", "history", "Nothing fills your history very fast."],
   ]],
@@ -1266,6 +1290,22 @@ const CHECKS = [
   ["Batteries", ["low_batteries"]],
   ["System", ["backup", "storage", "history"]],
 ];
+
+/** On a wide screen the page is a menu and one section. Every kind of finding has its section here. */
+const SECTIONS = [
+  ["Integrations", ["failed_integrations"]],
+  ["Log", ["log_errors", "log_warnings", "log_stopped"]],
+  ["Automations", ["broken_references", "idle_automations"]],
+  ["Leftovers", ["leftover_entities", "leftover_devices"]],
+  ["Offline", ["unavailable", "weak_signal"]],
+  ["Helpers", ["unused_helpers"]],
+  ["Batteries", ["low_batteries"]],
+  ["System", ["backup", "storage", "history"]],
+  ["Updates", ["updates", "before_update"]],
+  ["Voice", ["voice_names"]],
+  ["Areas", ["areas"]],
+];
+const WIDE_FROM = 1100; // pixels of page width from which the menu sits on the left
 
 /** What a log error means, by the code Home Checkup gives it. */
 const MEANINGS = {
@@ -1503,6 +1543,8 @@ class HomeCheckupPanel extends HTMLElement {
     this._keptOpen = false;
     this._details = {}; // the log lines the person opened: key -> { data, error, all, copied }
     this._sheet = null;
+    this._wide = false; // a wide screen: a menu on the left, one section on the right
+    this._sec = ""; // the open section on a wide screen; "" is the overview
     this._ask = null;
     this._choose = null;
     this._undoing = null;
@@ -1779,6 +1821,7 @@ class HomeCheckupPanel extends HTMLElement {
       this._say({ text: this._t(none) });
       return;
     }
+    if (this._wide) this._sec = kind === "letter" ? "" : this._secOf(kind);
     this._render();
     const card = this.shadowRoot.querySelector(kind === "letter" ? ".letter" : `section.finding[data-kind="${kind}"]`);
     card?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2482,11 +2525,18 @@ class HomeCheckupPanel extends HTMLElement {
     gear.title = this._t("Settings");
     gear.disabled = this._error === "not_loaded";
     gear.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>`;
-    root.querySelector(".content").innerHTML = this._body();
+    const content = root.querySelector(".content");
+    this._wide = root.querySelector(".page").clientWidth >= WIDE_FROM;
+    content.classList.toggle("wide", this._wide && !this._error);
+    content.innerHTML = this._body();
     this._fillChips();
     if (!this._chipWatch && typeof ResizeObserver !== "undefined") {
-      this._chipWatch = new ResizeObserver(() => this._fillChips());
-      this._chipWatch.observe(root.querySelector(".content"));
+      this._chipWatch = new ResizeObserver(() => {
+        this._fillChips();
+        const page = this.shadowRoot?.querySelector(".page");
+        if (page && page.clientWidth >= WIDE_FROM !== this._wide) this._render();
+      });
+      this._chipWatch.observe(root.querySelector(".page"));
     }
   }
 
@@ -2539,13 +2589,14 @@ class HomeCheckupPanel extends HTMLElement {
     const headline = r.count
       ? esc(this._headline(r.count)).replace(/\d+/, (n) => `<span class="hn">${n}</span>`)
       : `<svg class="hok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${esc(this._headline(0))}`;
+    if (this._wide) return this._wideBody(r, { warnings, watch, notes, headline, checked, level, kept }) + this._tail();
     let html = `
       <div class="hero ${level}">
         <div class="headline">${headline}</div>
         <div class="checked">${watch.length ? `${esc(this._t("{n} to watch", { n: watch.length }))} · ` : ""}${esc(checked)}</div>
       </div>
       ${r.restart ? `<div class="restartline" role="status"><span>${esc(this._t("Version {v} is installed. It starts after a restart of Home Assistant.", { v: r.restart }))}</span><button type="button" class="fixbtn" data-act="restart" ${this._restarting ? "disabled" : ""}>${esc(this._t(this._restarting ? "Restarting…" : "Restart"))}</button></div>` : ""}
-      <div class="chips">${chips}</div>${chipLine ? `<div class="chipline" role="status">${esc(chipLine)}</div>` : ""}${this._letterHtml(r.letter)}`;
+      <div class="chips">${chips}</div>${chipLine ? `<div class="chipline" role="status">${esc(chipLine)}</div>` : ""}${this._doneHtml(r.done, r.done_n)}${this._letterHtml(r.letter)}`;
     if (warnings.length) html += `<div class="section">${esc(this._t("Needs a look"))}</div><div class="grid">${warnings.map((f) => this._finding(f, false)).join("")}</div>`;
     if (watch.length) {
       html += `<div class="section">${esc(this._t("To watch"))}</div><div class="keephint">${esc(this._t("Seen only briefly. These count when they keep coming back."))}</div><div class="grid">${watch.map((f) => this._finding(f, false)).join("")}</div>`;
@@ -2582,12 +2633,112 @@ class HomeCheckupPanel extends HTMLElement {
       ].filter(Boolean).join(" ");
       html += `<div class="keephint foot">${esc(help)}</div>`;
     }
-    html += this._sheetHtml();
-    html += this._askHtml();
-    html += this._chooseHtml();
-    html += this._newsHtml();
-    html += this._settingsHtml();
-    return html;
+    return html + this._tail();
+  }
+
+  /** The sheets and windows that open over the page. */
+  _tail() {
+    return this._sheetHtml() + this._askHtml() + this._chooseHtml() + this._newsHtml() + this._settingsHtml();
+  }
+
+  /** The sections of the wide page that exist in this home: [label, its findings, state]. */
+  _sections(r) {
+    const findings = r.findings ?? [];
+    const off = r.off ?? [];
+    const known = new Set(SECTIONS.flatMap(([, kinds]) => kinds));
+    const rest = findings.filter((f) => !known.has(f.kind));
+    const out = [];
+    for (const [label, kinds] of [...SECTIONS, ["More", []]]) {
+      const mine = label === "More" ? rest : findings.filter((f) => kinds.includes(f.kind));
+      // The eight checks of the chips are always there, also when all is well. The others only when they have something.
+      if (!mine.length && (!CHECKED[label] || off.includes(label.toLowerCase()))) continue;
+      const counted = mine.filter((f) => f.severity === "warning" && f.in_note !== false);
+      // The number is what waits in that section: its lines, not its cards.
+      const lines = (list) => list.reduce((n, f) => n + Math.max(1, (f.items ?? []).length), 0);
+      out.push([label, mine, counted.length ? "warn" : mine.length ? "note" : "fine", lines(counted.length ? counted : mine)]);
+    }
+    return out;
+  }
+
+  _secOf(kind) {
+    return (SECTIONS.find(([, kinds]) => kinds.includes(kind)) || ["More"])[0];
+  }
+
+  /** A wide screen: the checks are a menu on the left, the right side shows the overview or one section. */
+  _wideBody(r, { warnings, watch, notes, headline, checked, level, kept }) {
+    const secs = this._sections(r);
+    if (this._sec && !secs.some(([label]) => label === this._sec)) this._sec = "";
+    const ok = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    const nav = secs
+      .map(
+        ([label, , state, n]) =>
+          `<button type="button" class="sec ${state} ${this._sec === label ? "on" : ""}" data-act="sec" data-key="${esc(label)}" aria-current="${this._sec === label ? "page" : "false"}"><span class="secname">${esc(this._t(label))}</span>${state === "fine" ? ok : `<span class="secn">${n}</span>`}</button>`
+      )
+      .join("");
+    let html = `<aside class="rail">
+        <div class="hero ${level}"><div class="headline">${headline}</div><div class="checked">${watch.length ? `${esc(this._t("{n} to watch", { n: watch.length }))} · ` : ""}${esc(checked)}</div></div>
+        <nav class="secs" aria-label="${esc(this._t("Home Checkup"))}">
+          <button type="button" class="sec over ${this._sec ? "" : "on"}" data-act="sec" data-key="" aria-current="${this._sec ? "false" : "page"}"><span class="secname">${esc(this._t("Overview"))}</span></button>
+          ${nav}
+        </nav>
+      </aside><div class="main">`;
+    if (r.restart) {
+      html += `<div class="restartline" role="status"><span>${esc(this._t("Version {v} is installed. It starts after a restart of Home Assistant.", { v: r.restart }))}</span><button type="button" class="fixbtn" data-act="restart" ${this._restarting ? "disabled" : ""}>${esc(this._t(this._restarting ? "Restarting…" : "Restart"))}</button></div>`;
+    }
+    if (this._sec) {
+      const [label, mine] = secs.find(([l]) => l === this._sec);
+      const line = CHECKED[label] ? this._checkedLine(label, r) : "";
+      html += `<div class="sechead"><h2>${esc(this._t(label))}</h2></div>`;
+      if (!mine.length) {
+        html += `<div class="secfine">${ok}<div><div class="finet">${esc(this._t("All good here."))}</div>${line ? `<div class="keephint">${esc(line)}</div>` : ""}</div></div>`;
+      } else {
+        html += `<div class="grid">${mine.map((f) => this._finding(f, f.severity !== "warning")).join("")}</div>`;
+      }
+    } else {
+      const lines = this._doneHtml(r.done, r.done_n) + this._letterHtml(r.letter);
+      if (lines) html += `<div class="lines">${lines}</div>`;
+      const tiles = (list) => `<div class="tiles">${list.map((f) => this._tile(f)).join("")}</div>`;
+      if (warnings.length) html += `<div class="section">${esc(this._t("Needs a look"))}</div>${tiles(warnings)}`;
+      if (watch.length) html += `<div class="section">${esc(this._t("To watch"))}</div><div class="keephint">${esc(this._t("Seen only briefly. These count when they keep coming back."))}</div>${tiles(watch)}`;
+      if (notes.length) html += `<div class="section">${esc(this._t("Good to know"))}</div>${tiles(notes)}`;
+      if (!warnings.length && !watch.length && !notes.length) {
+        html += `<div class="secfine">${ok}<div><div class="finet">${esc(this._headline(0))}</div></div></div>`;
+      }
+      html += this._fixesHtml(r.fixes ?? []);
+      if (kept.length) {
+        html += `<button class="keptbar" type="button" data-act="kept">${esc(this._t("Ignored items ({n})", { n: kept.length }))}<svg viewBox="0 0 24 24" class="${this._keptOpen ? "up" : ""}" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>`;
+        if (this._keptOpen) {
+          html += `<ul class="kept">${kept
+            .map((k) => `<li><span class="nm">${esc(this._keptName(k))}</span><button type="button" class="ghost" data-act="unkeep" data-key="${esc(k)}">${esc(this._t("Show again"))}</button></li>`)
+            .join("")}</ul>`;
+        }
+      }
+      if (r.labelled) {
+        html += `<div class="keephint foot">${esc(this._tn(r.labelled, "{n} thing with the label checkup_ignore is not checked.", "{n} things with the label checkup_ignore are not checked."))}</div>`;
+      }
+    }
+    html += `<div class="foot">${esc(this._t("Home Checkup never changes anything by itself. A fix happens only when you tap it."))}</div>`;
+    if (this._toast) {
+      const t = this._toast;
+      html += `<div class="toast" role="status">${esc(t.text)}${t.act ? `<button type="button" data-act="${t.act}" data-key="${esc(t.data)}">${esc(this._t("Undo"))}</button>` : ""}</div>`;
+    }
+    return html + `</div>`;
+  }
+
+  /** One finding as a tile of the overview: what it is and the first names. A tap opens its section. */
+  _tile(f) {
+    const items = f.items ?? [];
+    const isLog = f.kind === "log_errors" || f.kind === "log_warnings";
+    const title = isLog ? this._title(f) : f.kind === "log_stopped" ? `${f.integration_name || "Home Assistant"}: ${this._t("The errors stopped")}` : this._title(f);
+    const shown = items.slice(0, 3).map((it) => it.name).filter(Boolean);
+    const names = shown.join(", ") + (items.length > shown.length && shown.length ? ` ${this._t("and {n} more", { n: items.length - shown.length })}` : "");
+    const warn = f.severity === "warning" && f.in_note !== false;
+    const sec = this._secOf(f.kind);
+    return `<button type="button" class="tile ${warn ? "warn" : ""}" data-act="sec" data-key="${esc(sec)}">
+        <span class="tsec">${esc(this._t(sec))}</span>
+        <span class="ttitle">${esc(title)}</span>
+        ${names ? `<span class="tnames">${esc(names)}</span>` : ""}
+      </button>`;
   }
 
   /** What stands behind a green chip: how much was checked, and the result. */
@@ -2597,6 +2748,13 @@ class HomeCheckupPanel extends HTMLElement {
     const [text, ...keys] = CHECKED[label];
     if (keys.some((k) => c[k] === undefined)) return "";
     return this._t(text, Object.fromEntries(keys.map((k, i) => [["n", "m"][i], c[k]])));
+  }
+
+  /** What left the page because it was solved, in the last day. Names, never a count. */
+  _doneHtml(done, n) {
+    if (!(done || []).length) return "";
+    const more = n > done.length ? ` ${this._t("and {n} more", { n: n - done.length })}` : "";
+    return `<div class="letter done" role="status"><span class="lhead">${esc(this._t("Taken care of"))}</span><span class="lgone">${esc(done.join(", ") + more)}.</span></div>`;
   }
 
   /** The weekly letter: one quiet line. Good news first, names instead of numbers. */
@@ -2792,7 +2950,7 @@ class HomeCheckupPanel extends HTMLElement {
           <div class="acts">${ignoreAll}${fixButton}${openLink}</div>
         </div>
         ${stepLine}
-        ${box ? `<ul class="box ${isLog ? "log" : ""}">${rows}</ul>` : ""}
+        ${box ? `<ul class="box ${isLog ? "log" : ""} ${this._wide && !isLog && shown.length > 6 ? "cols" : ""}">${rows}</ul>` : ""}
         ${more}
         ${hint ? `<div class="hint">${esc(hint)}</div>` : ""}
       </section>`;
@@ -2914,6 +3072,10 @@ class HomeCheckupPanel extends HTMLElement {
       this._go(el.dataset.link);
     } else if (act === "detail") {
       this._toggleDetail(el.dataset.key, el.dataset.log === "1");
+    } else if (act === "sec") {
+      this._sec = el.dataset.key;
+      this._render();
+      this.shadowRoot.querySelector(".content")?.scrollTo?.({ top: 0 });
     } else if (act === "chip") {
       const kind = el.dataset.kind;
       if (kind) {
@@ -3082,6 +3244,44 @@ const STYLE = `
   @keyframes spin { to { transform: rotate(360deg); } }
   .content { flex: 1; overflow-y: auto; padding: 24px 24px 48px; box-sizing: border-box; width: 100%; max-width: 948px; margin: 0 auto;
     display: flex; flex-direction: column; gap: 16px; }
+
+  /* A wide screen: a menu of the checks on the left, the overview or one section on the right. */
+  .content.wide { max-width: 1320px; display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 0 56px; align-items: start; padding-top: 32px; }
+  .rail { position: sticky; top: 0; display: flex; flex-direction: column; gap: 22px; }
+  .rail .hero { flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 12px; }
+  .rail .headline { font-size: 30px; line-height: 1.15; }
+  .rail .headline .hn { display: block; font-size: 64px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; margin-bottom: 6px; }
+  .secs { display: flex; flex-direction: column; gap: 2px; }
+  .sec { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 44px; padding: 0 12px; border: 0; border-radius: 10px;
+    background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+  .sec:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .sec:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .sec.on { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); font-weight: 600; }
+  .sec.over { margin-bottom: 8px; }
+  .sec.fine .secname { color: var(--dim); }
+  .sec.fine.on .secname { color: inherit; }
+  .sec svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--good); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+  .secn { min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: var(--dim); background: color-mix(in srgb, var(--dim) 18%, transparent); }
+  .sec.warn .secn { color: var(--warn); background: color-mix(in srgb, var(--warn) 18%, transparent); }
+  .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .sechead h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  .secfine { display: flex; align-items: center; gap: 16px; padding: 28px 0; }
+  .secfine svg { width: 40px; height: 40px; flex: none; fill: none; stroke: var(--good); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .finet { font-size: 18px; font-weight: 600; }
+  /* A long list uses the width: two columns. An opened line takes the full width, so its words have room. */
+  ul.box.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  ul.box.cols > li.on { grid-column: 1 / -1; }
+  .lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 40px; padding-bottom: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .tile { display: flex; flex-direction: column; gap: 6px; min-height: 116px; padding: 16px 18px; box-sizing: border-box; text-align: left; cursor: pointer;
+    font: inherit; color: inherit; background: var(--card); border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--line)); border-radius: var(--ha-card-border-radius, 12px); }
+  .tile:hover { border-color: color-mix(in srgb, var(--primary-text-color) 30%, transparent); }
+  .tile:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .tsec { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .tile.warn .tsec { color: var(--warn); }
+  .ttitle { font-size: 17px; font-weight: 600; line-height: 1.3; }
+  .tnames { font-size: 14px; line-height: 1.4; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
   .hero { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; padding: 4px 0 0; }
   .mark { width: 56px; height: 56px; flex: none; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

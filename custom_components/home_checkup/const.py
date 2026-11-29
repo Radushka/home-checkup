@@ -119,4 +119,16 @@ WEAK_LQI = 30  # Zigbee link quality, 0 to 255
 LETTER_WEEKDAY = 6  # Sunday, with the morning checkup
 LETTER_MIN_GAP = timedelta(days=3)  # a first letter needs at least this much of a week
 LETTER_SHOWN = timedelta(days=7)  # how long the letter stays on the page
+# "Taken care of": what left the page because it was solved. One quiet line, for a day.
+DONE_SHOWN = timedelta(hours=24)
+# Kinds where "no longer listed" means "solved". Log lines fade by themselves and the shown-only lists are capped: not here.
+DONE_KINDS = frozenset(
+    {
+        "unavailable", "low_batteries", "updates", "failed_integrations", "broken_references", "leftover_entities",
+        "leftover_devices", "unused_helpers", "idle_automations", "voice_names", "areas", "backup", "storage",
+    }
+)
+LIVE_DELAY = 15  # seconds between "a listed thing changed" and the fresh check, so a device can settle
+LIVE_GAP = 60  # at most one such fresh check per minute
+FRESH_ON_OPEN = 60  # opening the page checks again when the last check is older than this many seconds
 LETTER_NAMES = 4  # names per line, then "and N more"

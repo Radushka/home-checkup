@@ -17,7 +17,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -52,6 +53,7 @@ from .const import (
     CONF_WEEKLY_LETTER,
     UPDATE_HOUR,
 )
+from .const import DONE_KINDS, DONE_SHOWN, FRESH_ON_OPEN, LIVE_DELAY, LIVE_GAP
 from .const import DAILY_HOUR, DOMAIN, FIRST_SCAN_DELAY, LETTER_MIN_GAP, LETTER_NAMES, LETTER_SHOWN, LETTER_WEEKDAY, NEW_FOR, REFRESH_EVERY, STARTUP_GRACE, STOPPED_AFTER, STOPPED_SHOWN
 from .logwatch import LogWatch
 from .repairs import async_mark_covered, async_sync_issues
@@ -163,6 +165,12 @@ class Checkup:
         self.storage: dict[str, float] | None = None  # sizes only; read with the full check
         self._disk: list[list[float]] = []  # [when, used bytes], one per half day; outlives restarts
         self._weak: dict[str, float] = {}  # entity id -> weak signal since; outlives restarts
+        # "Taken care of": what was open at the last check (key -> [name, kind]) and what left since (key -> [name, at]).
+        self._open: dict[str, list[str]] | None = None
+        self._done: dict[str, list[Any]] = {}
+        self._live_ids: set[str] = set()  # entities whose change may solve a listed item
+        self._live_unsub: Callable[[], None] | None = None
+        self._live_at = 0.0
         self.changes = ChangeCounter()  # how often each entity changes; only counts, saved so a restart keeps them
         # The weekly letter: what was open at the last letter (key -> name), and the last letter itself.
         self.checks_off: set[str] = set()  # checks the person turned off behind the gear
@@ -204,6 +212,8 @@ class Checkup:
         self._weak = seen.get("weak", {})
         self._week = seen.get("week", {})
         self.letter = seen.get("letter")
+        self._open = seen.get("open")
+        self._done = seen.get("done", {})
         self.changes.load(seen.get("changes"), time.time())
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._count_change))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._on_stop))
@@ -319,7 +329,24 @@ class Checkup:
 
     @callback
     def _count_change(self, event: Event) -> None:
-        self.changes.add(event.data["entity_id"])
+        entity_id = event.data["entity_id"]
+        self.changes.add(entity_id)
+        if entity_id in self._live_ids and self._live_unsub is None:
+            # Something on the page changed (a device came back, a battery was replaced): check again soon.
+            wait = max(LIVE_DELAY, self._live_at + LIVE_GAP - time.time())
+            self._live_unsub = async_call_later(self.hass, wait, self._live_refresh)
+
+    @callback
+    def _live_refresh(self, _now: Any = None) -> None:
+        self._live_unsub = None
+        self._live_at = time.time()
+        self.refresh()
+
+    @callback
+    def fresh(self) -> None:
+        """The page was opened: check again when the last check is not from just now."""
+        if self.scanned_at is None or (dt_util.utcnow() - self.scanned_at).total_seconds() > FRESH_ON_OPEN:
+            self.refresh()
 
     async def _on_stop(self, _event: Event) -> None:
         """Home Assistant stops: keep the counts, so the next run goes on where this one ended."""
@@ -328,6 +355,9 @@ class Checkup:
     @callback
     def async_stop(self) -> None:
         logging.getLogger().removeHandler(self.watch)
+        if self._live_unsub is not None:
+            self._live_unsub()
+            self._live_unsub = None
         if self._unsub_started is not None:
             self._unsub_started()
             self._unsub_started = None
@@ -418,6 +448,7 @@ class Checkup:
         return {
             "seen": self._seen, "since": self._seen_since, "offline": self._offline, "drops": self._drops,
             "disk": self._disk, "weak": self._weak, "week": self._week, "letter": self.letter,
+            "open": self._open, "done": self._done,
             "changes": self.changes.dump(time.time()),
         }
 
@@ -474,6 +505,7 @@ class Checkup:
             off = {kind for name in self.checks_off for kind in CHECK_GROUPS.get(name, ())}
             self.findings = [f for f in self.findings if f.kind not in off]
         self._mark_new(now)
+        self._mark_done(now)
         async_mark_covered(self.hass, self.findings)
         self._log_store.async_delay_save(self._log_data, 60)
         self.scanned_at = dt_util.utcnow()
@@ -493,6 +525,65 @@ class Checkup:
         week = 7 * 86400
         self._seen = {k: v for k, v in self._seen.items() if now - v[1] < week}
         self._save_seen()
+
+    @callback
+    def _mark_done(self, now: float) -> None:
+        """Note what left the page because it was solved, and which entities may solve what is still listed."""
+        open_now: dict[str, list[str]] = {}
+        live: set[str] = set(self._offline)
+        for finding in self.findings:
+            if finding.kind not in DONE_KINDS:
+                continue
+            for item in finding.items:
+                open_now[item.key] = [item.name, finding.kind]
+                if "." in item.id and " " not in item.id:
+                    live.add(item.id)
+        self._live_ids = live
+        # While Home Assistant starts, lists are short for a moment. That is not a win: wait until it has settled.
+        settled = (
+            self.hass.state is CoreState.running
+            and self.started_at is not None
+            and (dt_util.utcnow() - self.started_at).total_seconds() >= STARTUP_GRACE
+        )
+        if not settled:
+            return
+        off = {kind for name in self.checks_off for kind in CHECK_GROUPS.get(name, ())}
+        for key, (name, kind) in (self._open or {}).items():
+            if key in open_now or key in self.keep or kind in off:
+                continue  # still open, or hidden by the person: not solved
+            if kind == "unavailable" and not self._back(key):
+                continue
+            self._done[key] = [name, now]
+        for key in open_now:
+            self._done.pop(key, None)  # it came back: no longer a win
+        self._done = {k: v for k, v in self._done.items() if now - v[1] < DONE_SHOWN.total_seconds()}
+        self._open = open_now
+
+    def _back(self, key: str) -> bool:
+        """Is an offline thing really back (or removed)? An entity that only moved to another list is not."""
+        what, _, ident = key.partition(":")
+        ent_reg = er.async_get(self.hass)
+        if what == "unavailable":
+            entity_ids = [ident]
+        else:
+            if dr.async_get(self.hass).async_get(ident) is None:
+                return True
+            entity_ids = [e.entity_id for e in er.async_entries_for_device(ent_reg, ident) if e.disabled_by is None]
+        for entity_id in entity_ids:
+            state = self.hass.states.get(entity_id)
+            entry = ent_reg.async_get(entity_id)
+            if state is None and entry is not None and entry.disabled_by is None:
+                return False  # known but not loaded: nobody solved it
+            if state is not None and state.state == STATE_UNAVAILABLE:
+                return False
+        return True
+
+    def done(self) -> tuple[list[str], int]:
+        """Names of what was taken care of in the last day, newest first, each name once."""
+        names: dict[str, None] = {}
+        for name, _at in sorted(self._done.values(), key=lambda v: -v[1]):
+            names[name] = None
+        return list(names)[:LETTER_NAMES], len(names)
 
     def _log_data(self) -> dict[str, Any]:
         return {
@@ -633,6 +724,8 @@ class Checkup:
             "kept": sorted(self.keep),
             "labelled": ignored_by_label(self.hass)[2],
             "letter": self.letter,
+            "done": self.done()[0],
+            "done_n": self.done()[1],
             "off": sorted(self.checks_off),
             "restart": self.restart_wanted,
             "page": self._page(),
