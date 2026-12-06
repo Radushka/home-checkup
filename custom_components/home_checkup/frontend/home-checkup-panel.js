@@ -94,6 +94,9 @@ const WORDS = {
     "More": "Autres",
     "All good here.": "Tout va bien ici.",
     "Taken care of": "Réglé",
+    "Running well": "Fonctionne bien",
+    "The overview is calmer: one tile per area, not one per integration. A quiet line at the end names what runs well.": "La vue d'ensemble est plus calme : une tuile par domaine, pas une par intégration. Une ligne discrète à la fin nomme ce qui fonctionne bien.",
+    "\"This week\" now names the integration or the device, never the error text, and no name twice.": "« Cette semaine » nomme maintenant l'intégration ou l'appareil, jamais le texte de l'erreur, et aucun nom deux fois.",
     "When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.": "Quand vous réglez quelque chose, cela quitte la page tout de suite. Une ligne discrète nomme ce qui a été réglé, pendant un jour.",
     "Gone this week: {names}.": "Réglé cette semaine : {names}.",
     "New this week: {names}.": "Nouveau cette semaine : {names}.",
@@ -507,6 +510,9 @@ const WORDS = {
     "More": "Weitere",
     "All good here.": "Hier ist alles in Ordnung.",
     "Taken care of": "Erledigt",
+    "Running well": "Läuft gut",
+    "The overview is calmer: one tile per area, not one per integration. A quiet line at the end names what runs well.": "Die Übersicht ist ruhiger: eine Kachel pro Bereich, nicht eine pro Integration. Eine ruhige Zeile am Ende nennt, was gut läuft.",
+    "\"This week\" now names the integration or the device, never the error text, and no name twice.": "„Diese Woche“ nennt jetzt die Integration oder das Gerät, nie den Fehlertext, und keinen Namen doppelt.",
     "When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.": "Wenn Sie etwas lösen, verschwindet es sofort von der Seite. Eine ruhige Zeile nennt einen Tag lang, was erledigt wurde.",
     "Gone this week: {names}.": "Diese Woche erledigt: {names}.",
     "New this week: {names}.": "Neu in dieser Woche: {names}.",
@@ -920,6 +926,9 @@ const WORDS = {
     "More": "Más",
     "All good here.": "Todo bien aquí.",
     "Taken care of": "Resuelto",
+    "Running well": "Funciona bien",
+    "The overview is calmer: one tile per area, not one per integration. A quiet line at the end names what runs well.": "El resumen es más tranquilo: una tarjeta por área, no una por integración. Una línea discreta al final nombra lo que funciona bien.",
+    "\"This week\" now names the integration or the device, never the error text, and no name twice.": "«Esta semana» nombra ahora la integración o el dispositivo, nunca el texto del error, y ningún nombre dos veces.",
     "When you solve something, it leaves the page at once. A quiet line names what was taken care of, for one day.": "Cuando resuelve algo, sale de la página al momento. Una línea discreta nombra lo resuelto, durante un día.",
     "Gone this week: {names}.": "Resuelto esta semana: {names}.",
     "New this week: {names}.": "Nuevo esta semana: {names}.",
@@ -1248,6 +1257,10 @@ const WORDS = {
 /** What is new, newest first. It travels inside the version: nothing is fetched. Each line: the words, the card it
  *  jumps to, and what to say when this home has nothing for it. */
 const NEWS = [
+  ["0.6.28", [
+    ["The overview is calmer: one tile per area, not one per integration. A quiet line at the end names what runs well.", "", ""],
+    ["\"This week\" now names the integration or the device, never the error text, and no name twice.", "letter", "No letter yet. The first one comes on a Sunday."],
+  ]],
   ["0.6.27", [
     ["On a wide screen the page now has a menu on the left. Pick a check to see only that part.", "", ""],
   ]],
@@ -2697,7 +2710,7 @@ class HomeCheckupPanel extends HTMLElement {
     } else {
       const lines = this._doneHtml(r.done, r.done_n) + this._letterHtml(r.letter);
       if (lines) html += `<div class="lines">${lines}</div>`;
-      const tiles = (list) => `<div class="tiles">${list.map((f) => this._tile(f)).join("")}</div>`;
+      const tiles = (list) => this._tiles(list);
       if (warnings.length) html += `<div class="section">${esc(this._t("Needs a look"))}</div>${tiles(warnings)}`;
       if (watch.length) html += `<div class="section">${esc(this._t("To watch"))}</div><div class="keephint">${esc(this._t("Seen only briefly. These count when they keep coming back."))}</div>${tiles(watch)}`;
       if (notes.length) html += `<div class="section">${esc(this._t("Good to know"))}</div>${tiles(notes)}`;
@@ -2713,6 +2726,10 @@ class HomeCheckupPanel extends HTMLElement {
             .join("")}</ul>`;
         }
       }
+      const fine = secs.filter(([, , state]) => state === "fine").map(([label]) => this._t(label));
+      if (fine.length && (warnings.length || watch.length || notes.length)) {
+        html += `<div class="letter well" role="note"><span class="lhead">${esc(this._t("Running well"))}</span>${esc(fine.join(", "))}.</div>`;
+      }
       if (r.labelled) {
         html += `<div class="keephint foot">${esc(this._tn(r.labelled, "{n} thing with the label checkup_ignore is not checked.", "{n} things with the label checkup_ignore are not checked."))}</div>`;
       }
@@ -2725,19 +2742,57 @@ class HomeCheckupPanel extends HTMLElement {
     return html + `</div>`;
   }
 
+  /** One row of "Before you update" in words. */
+  _updWords(it) {
+    const date = it.since ? new Date(it.since).toLocaleDateString(this._hass?.locale?.language || undefined, { day: "numeric", month: "short" }) : "";
+    const words = {
+      upd_backup_ok: this._t("Last backup {date}", { date }),
+      upd_backup: date ? this._t("Last backup {date}. Make a new one first.", { date }) : this._t("No backup yet. Make one first."),
+      upd_storage_ok: this._t("There is room"),
+      upd_storage: this._t("Free some space first"),
+      upd_notes_ok: this._t("No breaking change found in the notes"),
+      upd_notes: this._t("Read first: {names}", { names: (it.used_by || []).join(", ") + (it.used_n > (it.used_by || []).length ? " …" : "") }),
+    };
+    return words[it.hint] ?? it.info;
+  }
+
+  /** The tiles of one group of the overview: one tile per section, so a busy log is one calm tile. */
+  _tiles(list) {
+    const bySec = new Map();
+    for (const f of list) {
+      const sec = this._secOf(f.kind);
+      bySec.set(sec, [...(bySec.get(sec) || []), f]);
+    }
+    return `<div class="tiles">${[...bySec].map(([sec, fs]) => this._tile(sec, fs)).join("")}</div>`;
+  }
+
   /** One finding as a tile of the overview: what it is and the first names. A tap opens its section. */
-  _tile(f) {
-    const items = f.items ?? [];
-    const isLog = f.kind === "log_errors" || f.kind === "log_warnings";
-    const title = isLog ? this._title(f) : f.kind === "log_stopped" ? `${f.integration_name || "Home Assistant"}: ${this._t("The errors stopped")}` : this._title(f);
-    const shown = items.slice(0, 3).map((it) => it.name).filter(Boolean);
-    const names = shown.join(", ") + (items.length > shown.length && shown.length ? ` ${this._t("and {n} more", { n: items.length - shown.length })}` : "");
-    const warn = f.severity === "warning" && f.in_note !== false;
-    const sec = this._secOf(f.kind);
+  _tile(sec, fs) {
+    const few = (list) => {
+      const shown = list.slice(0, 3);
+      return shown.join(", ") + (list.length > shown.length && shown.length ? ` ${this._t("and {n} more", { n: list.length - shown.length })}` : "");
+    };
+    const names = (f) =>
+      f.kind === "before_update"
+        ? (f.items ?? []).map((it) => String(this._updWords(it) || "").replace(/[.…\s]+$/, "")).filter(Boolean).join(". ")
+        : few((f.items ?? []).map((it) => it.name).filter(Boolean));
+    const isLog = (f) => f.kind === "log_errors" || f.kind === "log_warnings" || f.kind === "log_stopped";
+    let title;
+    let sub;
+    if (fs.every(isLog)) {
+      // The log: the tile names where the errors come from. The error text waits one tap away.
+      const who = [...new Set(fs.map((f) => f.integration_name || "Home Assistant"))];
+      title = few(who);
+      sub = fs.length === 1 ? (fs[0].kind === "log_stopped" ? this._t("The errors stopped") : names(fs[0])) : "";
+    } else {
+      title = this._title(fs[0]);
+      sub = [names(fs[0]), ...fs.slice(1).map((f) => (f.kind === "before_update" ? names(f) : this._title(f)))].filter(Boolean).join(" · ");
+    }
+    const warn = fs.some((f) => f.severity === "warning" && f.in_note !== false);
     return `<button type="button" class="tile ${warn ? "warn" : ""}" data-act="sec" data-key="${esc(sec)}">
         <span class="tsec">${esc(this._t(sec))}</span>
         <span class="ttitle">${esc(title)}</span>
-        ${names ? `<span class="tnames">${esc(names)}</span>` : ""}
+        ${sub ? `<span class="tnames">${esc(sub)}</span>` : ""}
       </button>`;
   }
 
@@ -2843,18 +2898,7 @@ class HomeCheckupPanel extends HTMLElement {
           infoText = this._t("Weak since {date}", { date });
         }
         if (f.kind === "voice_names") infoText = (it.used_by || []).join(" · ") + (it.used_n > (it.used_by || []).length ? " …" : "");
-        if (f.kind === "before_update") {
-          const date = it.since ? new Date(it.since).toLocaleDateString(this._hass?.locale?.language || undefined, { day: "numeric", month: "short" }) : "";
-          const words = {
-            upd_backup_ok: this._t("Last backup {date}", { date }),
-            upd_backup: date ? this._t("Last backup {date}. Make a new one first.", { date }) : this._t("No backup yet. Make one first."),
-            upd_storage_ok: this._t("There is room"),
-            upd_storage: this._t("Free some space first"),
-            upd_notes_ok: this._t("No breaking change found in the notes"),
-            upd_notes: this._t("Read first: {names}", { names: (it.used_by || []).join(", ") + (it.used_n > (it.used_by || []).length ? " …" : "") }),
-          };
-          infoText = words[it.hint] ?? it.info;
-        }
+        if (f.kind === "before_update") infoText = this._updWords(it);
         if (f.kind === "areas" && it.to_name) infoText = this._t("Suggested area: {name}", { name: it.to_name });
         const news = this._asked().includes(it.key) ? this._news(it.key) : null;
         const newsLine = news?.text ? `<span class="fixnews">${esc(news.text)}</span>` : "";
@@ -3314,6 +3358,7 @@ const STYLE = `
   .keephint { font-size: 13px; color: var(--dim); }
   .letter { font-size: 14px; line-height: 1.45; color: var(--dim); }
   .letter .lhead { display: block; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 2px; }
+  .letter.well { margin-top: 26px; }
   .letter .lgone { color: var(--primary-text-color); }
   .rowok { width: 18px; height: 18px; fill: none; stroke: var(--good, #2e9e5b); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .rowfirst { font-size: 12px; font-weight: 600; color: var(--warn); }

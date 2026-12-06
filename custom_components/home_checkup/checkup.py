@@ -212,6 +212,8 @@ class Checkup:
         self._weak = seen.get("weak", {})
         self._week = seen.get("week", {})
         self.letter = seen.get("letter")
+        if self.letter and self.letter.get("v") != 2:
+            self.letter = None  # written before names were made plain: it may hold raw error text
         self._open = seen.get("open")
         self._done = seen.get("done", {})
         self.changes.load(seen.get("changes"), time.time())
@@ -388,7 +390,14 @@ class Checkup:
 
     def _open_now(self) -> dict[str, str]:
         """What needs a look right now: key -> name. Only what is counted; notes and things to watch stay out."""
-        return {i.key: i.name for f in self.findings if _counted(f) for i in f.items}
+        return {i.key: self._plain(i.key, i.name) for f in self.findings if _counted(f) for i in f.items}
+
+    def _plain(self, key: str, name: str) -> str:
+        """A name a person can read. A log line is named by where it comes from, never by its error text."""
+        if not key.startswith("log:"):
+            return name
+        domain = key.split(":", 2)[1] if key.count(":") >= 2 else ""
+        return integration_name(self.hass, domain if domain not in ("", "None") else None)
 
     async def async_weekly(self, now: float | None = None, force: bool = False) -> dict[str, Any] | None:
         """The weekly letter, on Sunday morning: what went away, what is new. No letter in a week with no change.
@@ -406,13 +415,17 @@ class Checkup:
         if not force and (not due or now - self._week.get("start", 0) < LETTER_MIN_GAP.total_seconds()):
             return None
         before: dict[str, str] = self._week.get("keys", {})
-        gone = sorted(name for key, name in before.items() if key not in open_now and key not in self.keep)
-        new = sorted(name for key, name in open_now.items() if key not in before)
+        # Each name once. A name on both sides did not really change for the person: it is left out.
+        gone_all = {self._plain(key, name) for key, name in before.items() if key not in open_now and key not in self.keep}
+        new_all = {name for key, name in open_now.items() if key not in before}
+        gone = sorted(gone_all - new_all - set(open_now.values()))
+        new = sorted(new_all - gone_all - {self._plain(key, name) for key, name in before.items() if key in open_now})
         self._week = {"start": now, "keys": open_now}
         letter = None
         if gone or new:
             letter = {
                 "at": now,
+                "v": 2,
                 "gone": gone[:LETTER_NAMES], "gone_n": len(gone),
                 "new": new[:LETTER_NAMES], "new_n": len(new),
                 "still": len(open_now) - len(new),

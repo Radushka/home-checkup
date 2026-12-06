@@ -131,4 +131,4 @@ DONE_KINDS = frozenset(
 LIVE_DELAY = 15  # seconds between "a listed thing changed" and the fresh check, so a device can settle
 LIVE_GAP = 60  # at most one such fresh check per minute
 FRESH_ON_OPEN = 60  # opening the page checks again when the last check is older than this many seconds
-LETTER_NAMES = 4  # names per line, then "and N more"
+LETTER_NAMES = 3  # names per line, then "and N more"
