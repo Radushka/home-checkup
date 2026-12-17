@@ -5,6 +5,11 @@
 const WORDS = {
   en: {},
   fr: {
+    "Home Assistant has an important security update": "Home Assistant a une mise à jour de sécurité importante",
+    "Install it soon. Older versions have a serious security problem.": "Installez-la bientôt. Les versions plus anciennes ont un grave problème de sécurité.",
+    "Fixed in the newer version.": "Corrigé dans la version plus récente.",
+    "A calm line when Home Assistant misses an important security update.": "Une ligne calme quand il manque à Home Assistant une mise à jour de sécurité importante.",
+    "Your Home Assistant has every important security fix.": "Votre Home Assistant a tous les correctifs de sécurité importants.",
     "\"Ask for a fix\" is now \"Ask for help\". You may get a new button that fixes it, or clear steps to solve it yourself.": "« Demander un correctif » devient « Demander de l’aide ». Vous recevrez peut-être un nouveau bouton qui règle le problème, ou des étapes claires pour le résoudre vous-même.",
     "\"What fills the history\" now keeps counting when Home Assistant restarts.": "« Ce qui remplit l’historique » continue maintenant de compter quand Home Assistant redémarre.",
     "It was asked to stop something that was not running. Usually harmless.": "On lui a demandé d’arrêter quelque chose qui ne tournait pas. Généralement sans gravité.",
@@ -421,6 +426,11 @@ const WORDS = {
     "Only right after a restart. Usually harmless, but it hides real errors.": "Seulement juste après un redémarrage. En général sans gravité, mais cela cache les vraies erreurs.",
   },
   de: {
+    "Home Assistant has an important security update": "Für Home Assistant gibt es ein wichtiges Sicherheitsupdate",
+    "Install it soon. Older versions have a serious security problem.": "Installieren Sie es bald. Ältere Versionen haben ein ernstes Sicherheitsproblem.",
+    "Fixed in the newer version.": "In der neueren Version behoben.",
+    "A calm line when Home Assistant misses an important security update.": "Eine ruhige Zeile, wenn Home Assistant ein wichtiges Sicherheitsupdate fehlt.",
+    "Your Home Assistant has every important security fix.": "Ihr Home Assistant hat alle wichtigen Sicherheitskorrekturen.",
     "\"Ask for a fix\" is now \"Ask for help\". You may get a new button that fixes it, or clear steps to solve it yourself.": "„Um eine Lösung bitten“ heißt jetzt „Um Hilfe bitten“. Sie bekommen vielleicht eine neue Schaltfläche, die es behebt, oder klare Schritte, um es selbst zu lösen.",
     "\"What fills the history\" now keeps counting when Home Assistant restarts.": "„Was den Verlauf füllt“ zählt jetzt weiter, wenn Home Assistant neu startet.",
     "It was asked to stop something that was not running. Usually harmless.": "Es sollte etwas stoppen, das nicht lief. Meist harmlos.",
@@ -837,6 +847,11 @@ const WORDS = {
     "Only right after a restart. Usually harmless, but it hides real errors.": "Nur direkt nach einem Neustart. Meist harmlos, aber es verdeckt echte Fehler.",
   },
   es: {
+    "Home Assistant has an important security update": "Home Assistant tiene una actualización de seguridad importante",
+    "Install it soon. Older versions have a serious security problem.": "Instálela pronto. Las versiones anteriores tienen un problema de seguridad grave.",
+    "Fixed in the newer version.": "Corregido en la versión más reciente.",
+    "A calm line when Home Assistant misses an important security update.": "Una línea tranquila cuando a Home Assistant le falta una actualización de seguridad importante.",
+    "Your Home Assistant has every important security fix.": "Su Home Assistant tiene todas las correcciones de seguridad importantes.",
     "\"Ask for a fix\" is now \"Ask for help\". You may get a new button that fixes it, or clear steps to solve it yourself.": "«Pedir una solución» ahora es «Pedir ayuda». Puede recibir un botón nuevo que lo arregla, o pasos claros para resolverlo usted mismo.",
     "\"What fills the history\" now keeps counting when Home Assistant restarts.": "«Qué llena el historial» ahora sigue contando cuando Home Assistant se reinicia.",
     "It was asked to stop something that was not running. Usually harmless.": "Se le pidió detener algo que no estaba en marcha. Normalmente inofensivo.",
@@ -1257,6 +1272,9 @@ const WORDS = {
 /** What is new, newest first. It travels inside the version: nothing is fetched. Each line: the words, the card it
  *  jumps to, and what to say when this home has nothing for it. */
 const NEWS = [
+  ["0.6.29", [
+    ["A calm line when Home Assistant misses an important security update.", "security", "Your Home Assistant has every important security fix."],
+  ]],
   ["0.6.28", [
     ["The overview is calmer: one tile per area, not one per integration. A quiet line at the end names what runs well.", "", ""],
     ["\"This week\" now names the integration or the device, never the error text, and no name twice.", "letter", "No letter yet. The first one comes on a Sunday."],
@@ -1314,7 +1332,7 @@ const SECTIONS = [
   ["Helpers", ["unused_helpers"]],
   ["Batteries", ["low_batteries"]],
   ["System", ["backup", "storage", "history"]],
-  ["Updates", ["updates", "before_update"]],
+  ["Updates", ["security", "updates", "before_update"]],
   ["Voice", ["voice_names"]],
   ["Areas", ["areas"]],
 ];
@@ -1423,6 +1441,7 @@ const TITLES = {
   unavailable: ["{n} entity offline for a long time", "{n} entities offline for a long time"],
   unused_helpers: ["{n} helper nothing seems to use", "{n} helpers nothing seems to use"],
   low_batteries: ["{n} battery running low", "{n} batteries running low"],
+  security: ["Home Assistant has an important security update", "Home Assistant has an important security update"],
   updates: ["{n} update to read before you install", "{n} updates to read before you install"],
   areas: ["{n} device could have an area", "{n} devices could have an area"],
   idle_automations: ["{n} automation did not run for a long time", "{n} automations did not run for a long time"],
@@ -1432,6 +1451,7 @@ const TITLES = {
 };
 
 const HINTS = {
+  security: "Install it soon. Older versions have a serious security problem.",
   failed_integrations: "Their devices do not work until they start again.",
   log_warnings: "Usually harmless. Shown, not counted.",
   broken_references: "These steps will fail when they run.",
@@ -1449,6 +1469,7 @@ const HINTS = {
   weak_signal: "Shown, not counted. Weak for a full day or more.",
   voice_names: "Shown, not counted. Only what you share with a voice assistant is compared.",
   before_update: "Updates are waiting. This is what to check first.",
+  security: "Fixed in the newer version.",
 };
 
 /** The one next step for a group of log errors: [the line, the button]. */

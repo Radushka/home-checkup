@@ -35,7 +35,7 @@ CHECK_GROUPS = {
     "helpers": ("unused_helpers",),
     "batteries": ("low_batteries",),
     "system": ("backup", "storage", "history"),
-    "updates": ("updates", "before_update"),
+    "updates": ("security", "updates", "before_update"),
     "areas": ("areas",),
     "voice": ("voice_names",),
 }
@@ -125,10 +125,17 @@ DONE_SHOWN = timedelta(hours=24)
 DONE_KINDS = frozenset(
     {
         "unavailable", "low_batteries", "updates", "failed_integrations", "broken_references", "leftover_entities",
-        "leftover_devices", "unused_helpers", "idle_automations", "voice_names", "areas", "backup", "storage",
+        "leftover_devices", "unused_helpers", "idle_automations", "voice_names", "areas", "backup", "storage", "security",
     }
 )
 LIVE_DELAY = 15  # seconds between "a listed thing changed" and the fresh check, so a device can settle
 LIVE_GAP = 60  # at most one such fresh check per minute
 FRESH_ON_OPEN = 60  # opening the page checks again when the last check is older than this many seconds
 LETTER_NAMES = 3  # names per line, then "and N more"
+
+# 0.6.29
+# Home Assistant versions that fixed a serious security problem. A home on an older version gets one calm line.
+# Add a line here when Home Assistant ships an important security fix (read in the monthly release review).
+SECURITY_FIXES = (
+    "2026.12.2",  # 17 Dec 2026: a part that reads data had a serious security problem
+)

@@ -20,6 +20,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_FRIENDLY_NAME, ATTR_RESTORED, STATE_UNAVAILABLE
+from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -30,6 +31,7 @@ from homeassistant.loader import async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    SECURITY_FIXES,
     BACKUP_FRESH,
     BACKUP_OLD,
     CHATTY_EVERY,
@@ -1469,6 +1471,45 @@ def check_updates(
     ]
 
 
+# ---- Security updates of Home Assistant itself ---------------------------------------------------------------------
+
+
+def _ha_version(text: str) -> tuple[int, int, int, int] | None:
+    """2026.12.2 -> (2026, 12, 2, 0). A beta or dev build of a version comes before that version."""
+    m = re.match(r"\s*(\d+)\.(\d+)(?:\.(\d+))?(.*)", text or "")
+    if not m:
+        return None
+    return int(m[1]), int(m[2]), int(m[3] or 0), -1 if m[4].strip() else 0
+
+
+def check_security(
+    hass: HomeAssistant, keep: frozenset[str] = frozenset(), version: str | None = None
+) -> list[Finding]:
+    """One calm line when this Home Assistant is older than a version that fixed a serious security problem."""
+    installed = version or HA_VERSION
+    have = _ha_version(installed)
+    if have is None:
+        return []
+    missing = [v for v in SECURITY_FIXES if (_ha_version(v) or have) > have]
+    if not missing:
+        return []
+    fixed = max(missing, key=lambda v: _ha_version(v) or have)
+    item = Item(key=f"security:{fixed}", name="Home Assistant", id="homeassistant", link="/config/updates",
+                info=f"{installed} → {fixed}", hint="security")
+    if item.key in keep:
+        return []
+    return [
+        Finding(
+            kind="security",
+            title="Home Assistant has an important security update",
+            detail=f"Version {fixed} fixes a security problem. This home runs {installed}.",
+            severity="warning",
+            link="/config/updates",
+            items=[item],
+        )
+    ]
+
+
 # ---- 9. Devices that could have an area ---------------------------------------------------------------------------
 
 
@@ -2136,6 +2177,7 @@ def run_checks(
         lambda: check_unavailable(hass, started_at, kept, offline),
         lambda: check_unused_helpers(hass, corpus, kept),
         lambda: check_batteries(hass, kept),
+        lambda: check_security(hass, kept),
         lambda: check_updates(hass, kept, update_notes),
         lambda: check_areas(hass, kept),
         lambda: check_idle_automations(hass, kept),
