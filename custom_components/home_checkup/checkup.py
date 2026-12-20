@@ -143,6 +143,14 @@ def _counted(finding: Finding) -> bool:
     return finding.severity == "warning" and finding.in_note
 
 
+# The words of an alert test, in the home's language. The test never says more than this.
+_ALERT_TEST = {
+    "en": ("Home Checkup test", "This is a test of \u201c{name}\u201d. When it runs for real, its alert comes here. Nothing is wrong."),
+    "fr": ("Test Home Checkup", "Ceci est un test de \u00ab {name} \u00bb. Quand elle se d\u00e9clenche pour de vrai, son alerte arrive ici. Tout va bien."),
+    "de": ("Home Checkup Test", "Dies ist ein Test von \u201e{name}\u201c. Wenn er wirklich ausl\u00f6st, kommt sein Alarm hier an. Alles ist in Ordnung."),
+    "es": ("Prueba de Home Checkup", "Esto es una prueba de \u00ab{name}\u00bb. Cuando se active de verdad, su alerta llegar\u00e1 aqu\u00ed. Todo est\u00e1 bien."),
+}
+
 class Checkup:
     def __init__(self, hass: HomeAssistant, started_at: datetime | None) -> None:
         self.hass = hass
@@ -707,6 +715,29 @@ class Checkup:
         lines = [f.title + "." for f in self.findings if _counted(f)]
         lines += [f.title + "." for f in self.findings if not _counted(f)]
         return lines or ["Nothing needs a look today."]
+
+    async def async_test_alert(self, key: str) -> str:
+        """Send one message, marked as a test, to the one place this alert would use. "" when it was not sent.
+
+        The automation itself does not run: no valve closes and no siren sounds. Only Home Checkup's own words are sent.
+        After the test the line leaves the page (it is on the Ignore list, so "Show again" brings it back).
+        """
+        item = next((i for f in self.findings if f.kind == "silent_alerts" for i in f.items if i.key == key and i.fix == "test"), None)
+        if item is None:
+            return ""
+        domain, _, service = item.to.partition(".")
+        lang = (self.hass.config.language or "en")[:2]
+        title, text = _ALERT_TEST.get(lang, _ALERT_TEST["en"])
+        data = {"title": title, "message": text.format(name=item.name)}
+        if domain == "persistent_notification":
+            data["notification_id"] = "home_checkup_alert_test"
+        try:
+            await self.hass.services.async_call(domain, service, data, blocking=True)
+        except Exception:  # noqa: BLE001 - the service is gone or refused: say so, change nothing
+            _LOGGER.debug("The alert test could not be sent", exc_info=True)
+            return ""
+        await self.async_set_keep([key], True)
+        return item.to_name
 
     async def async_reload_entry(self, key: str) -> bool:
         """Home Assistant's own Reload for an integration that did not start. True when it runs afterwards."""

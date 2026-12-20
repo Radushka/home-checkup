@@ -5,6 +5,21 @@
 const WORDS = {
   en: {},
   fr: {
+    "{n} alert has never run": "{n} alerte n’a jamais fonctionné",
+    "{n} alerts have never run": "{n} alertes n’ont jamais fonctionné",
+    "Nobody knows yet if they work. A test sends one message, marked as a test.": "Personne ne sait encore si elles marchent. Un test envoie un seul message, marqué comme test.",
+    "Test it now": "Tester maintenant",
+    "Test sent to {name}. Did it arrive?": "Test envoyé à {name}. Est-il arrivé ?",
+    "The test could not be sent.": "Le test n’a pas pu être envoyé.",
+    "Leak, smoke and door alerts that never ran are listed, with \"Test it now\". The test sends one message, marked as a test.": "Les alertes de fuite, de fumée et de porte qui n’ont jamais fonctionné sont listées, avec « Tester maintenant ». Le test envoie un seul message, marqué comme test.",
+    "Every alert in your home has run at least once.": "Chaque alerte de votre maison a fonctionné au moins une fois.",
+    "A leak alert.": "Une alerte de fuite.",
+    "A smoke alert.": "Une alerte de fumée.",
+    "A gas alert.": "Une alerte de gaz.",
+    "A carbon monoxide alert.": "Une alerte de monoxyde de carbone.",
+    "A safety alert.": "Une alerte de sécurité.",
+    "A door alert.": "Une alerte de porte.",
+    "A window alert.": "Une alerte de fenêtre.",
     "Home Assistant has an important security update": "Home Assistant a une mise à jour de sécurité importante",
     "Install it soon. Older versions have a serious security problem.": "Installez-la bientôt. Les versions plus anciennes ont un grave problème de sécurité.",
     "Fixed in the newer version.": "Corrigé dans la version plus récente.",
@@ -426,6 +441,21 @@ const WORDS = {
     "Only right after a restart. Usually harmless, but it hides real errors.": "Seulement juste après un redémarrage. En général sans gravité, mais cela cache les vraies erreurs.",
   },
   de: {
+    "{n} alert has never run": "{n} Alarm hat nie ausgelöst",
+    "{n} alerts have never run": "{n} Alarme haben nie ausgelöst",
+    "Nobody knows yet if they work. A test sends one message, marked as a test.": "Niemand weiß bisher, ob sie funktionieren. Ein Test sendet eine einzige Nachricht, als Test markiert.",
+    "Test it now": "Jetzt testen",
+    "Test sent to {name}. Did it arrive?": "Test an {name} gesendet. Ist er angekommen?",
+    "The test could not be sent.": "Der Test konnte nicht gesendet werden.",
+    "Leak, smoke and door alerts that never ran are listed, with \"Test it now\". The test sends one message, marked as a test.": "Wasser-, Rauch- und Türalarme, die nie ausgelöst haben, stehen jetzt in einer Liste, mit „Jetzt testen“. Der Test sendet eine einzige Nachricht, als Test markiert.",
+    "Every alert in your home has run at least once.": "Jeder Alarm in Ihrem Zuhause hat mindestens einmal ausgelöst.",
+    "A leak alert.": "Ein Wasseralarm.",
+    "A smoke alert.": "Ein Rauchalarm.",
+    "A gas alert.": "Ein Gasalarm.",
+    "A carbon monoxide alert.": "Ein Kohlenmonoxidalarm.",
+    "A safety alert.": "Ein Sicherheitsalarm.",
+    "A door alert.": "Ein Türalarm.",
+    "A window alert.": "Ein Fensteralarm.",
     "Home Assistant has an important security update": "Für Home Assistant gibt es ein wichtiges Sicherheitsupdate",
     "Install it soon. Older versions have a serious security problem.": "Installieren Sie es bald. Ältere Versionen haben ein ernstes Sicherheitsproblem.",
     "Fixed in the newer version.": "In der neueren Version behoben.",
@@ -847,6 +877,21 @@ const WORDS = {
     "Only right after a restart. Usually harmless, but it hides real errors.": "Nur direkt nach einem Neustart. Meist harmlos, aber es verdeckt echte Fehler.",
   },
   es: {
+    "{n} alert has never run": "{n} alerta nunca se ha activado",
+    "{n} alerts have never run": "{n} alertas nunca se han activado",
+    "Nobody knows yet if they work. A test sends one message, marked as a test.": "Nadie sabe todavía si funcionan. Una prueba envía un solo mensaje, marcado como prueba.",
+    "Test it now": "Probar ahora",
+    "Test sent to {name}. Did it arrive?": "Prueba enviada a {name}. ¿Ha llegado?",
+    "The test could not be sent.": "No se pudo enviar la prueba.",
+    "Leak, smoke and door alerts that never ran are listed, with \"Test it now\". The test sends one message, marked as a test.": "Las alertas de fugas, humo y puertas que nunca se han activado aparecen en una lista, con «Probar ahora». La prueba envía un solo mensaje, marcado como prueba.",
+    "Every alert in your home has run at least once.": "Cada alerta de su casa se ha activado al menos una vez.",
+    "A leak alert.": "Una alerta de fuga.",
+    "A smoke alert.": "Una alerta de humo.",
+    "A gas alert.": "Una alerta de gas.",
+    "A carbon monoxide alert.": "Una alerta de monóxido de carbono.",
+    "A safety alert.": "Una alerta de seguridad.",
+    "A door alert.": "Una alerta de puerta.",
+    "A window alert.": "Una alerta de ventana.",
     "Home Assistant has an important security update": "Home Assistant tiene una actualización de seguridad importante",
     "Install it soon. Older versions have a serious security problem.": "Instálela pronto. Las versiones anteriores tienen un problema de seguridad grave.",
     "Fixed in the newer version.": "Corregido en la versión más reciente.",
@@ -1272,6 +1317,9 @@ const WORDS = {
 /** What is new, newest first. It travels inside the version: nothing is fetched. Each line: the words, the card it
  *  jumps to, and what to say when this home has nothing for it. */
 const NEWS = [
+  ["0.6.30", [
+    ["Leak, smoke and door alerts that never ran are listed, with \"Test it now\". The test sends one message, marked as a test.", "silent_alerts", "Every alert in your home has run at least once."],
+  ]],
   ["0.6.29", [
     ["A calm line when Home Assistant misses an important security update.", "security", "Your Home Assistant has every important security fix."],
   ]],
@@ -1326,7 +1374,7 @@ const CHECKS = [
 const SECTIONS = [
   ["Integrations", ["failed_integrations"]],
   ["Log", ["log_errors", "log_warnings", "log_stopped"]],
-  ["Automations", ["broken_references", "idle_automations"]],
+  ["Automations", ["broken_references", "silent_alerts", "idle_automations"]],
   ["Leftovers", ["leftover_entities", "leftover_devices"]],
   ["Offline", ["unavailable", "weak_signal"]],
   ["Helpers", ["unused_helpers"]],
@@ -1441,6 +1489,7 @@ const TITLES = {
   unavailable: ["{n} entity offline for a long time", "{n} entities offline for a long time"],
   unused_helpers: ["{n} helper nothing seems to use", "{n} helpers nothing seems to use"],
   low_batteries: ["{n} battery running low", "{n} batteries running low"],
+  silent_alerts: ["{n} alert has never run", "{n} alerts have never run"],
   security: ["Home Assistant has an important security update", "Home Assistant has an important security update"],
   updates: ["{n} update to read before you install", "{n} updates to read before you install"],
   areas: ["{n} device could have an area", "{n} devices could have an area"],
@@ -1451,6 +1500,7 @@ const TITLES = {
 };
 
 const HINTS = {
+  silent_alerts: "Nobody knows yet if they work. A test sends one message, marked as a test.",
   security: "Install it soon. Older versions have a serious security problem.",
   failed_integrations: "Their devices do not work until they start again.",
   log_warnings: "Usually harmless. Shown, not counted.",
@@ -1470,6 +1520,13 @@ const HINTS = {
   voice_names: "Shown, not counted. Only what you share with a voice assistant is compared.",
   before_update: "Updates are waiting. This is what to check first.",
   security: "Fixed in the newer version.",
+  alert_leak: "A leak alert.",
+  alert_smoke: "A smoke alert.",
+  alert_gas: "A gas alert.",
+  alert_co: "A carbon monoxide alert.",
+  alert_safety: "A safety alert.",
+  alert_door: "A door alert.",
+  alert_window: "A window alert.",
 };
 
 /** The one next step for a group of log errors: [the line, the button]. */
@@ -2014,6 +2071,14 @@ class HomeCheckupPanel extends HTMLElement {
         });
         this._fixing = null;
         this._render();
+        return;
+      }
+      if (item.fix === "test") {
+        // One message, marked as a test, to one place the alert uses. The automation itself does not run.
+        const result = await this._hass.callWS({ type: "home_checkup/test_alert", key });
+        this._report = result.report;
+        this._fixing = null;
+        this._say({ text: result.sent_to ? this._t("Test sent to {name}. Did it arrive?", { name: result.sent_to }) : this._t("The test could not be sent.") });
         return;
       }
       if (item.fix === "reload") {
@@ -2948,7 +3013,7 @@ class HomeCheckupPanel extends HTMLElement {
         const askedLine = asked && !newsLine ? `<span class="askedline">${esc(this._t("Asked"))}</span>` : "";
         const info = (infoText ? `<span class="info">${esc(infoText)}</span>` : "") + mean + where + newsLine + askedLine;
         const detail = this._details[it.key];
-        const fixLabel = it.fix === "use_new" ? "Use the new one" : it.fix === "remove_step" ? "Remove this step" : it.fix === "turn_off" ? "Turn off" : it.fix === "disable" ? "Disable" : it.fix === "reload" ? "Reload" : "";
+        const fixLabel = it.fix === "use_new" ? "Use the new one" : it.fix === "remove_step" ? "Remove this step" : it.fix === "turn_off" ? "Turn off" : it.fix === "disable" ? "Disable" : it.fix === "reload" ? "Reload" : it.fix === "test" ? "Test it now" : "";
         const fixWords = it.fix === "set_area" ? this._t("Add to {name}", { name: it.to_name }) : fixLabel ? this._t(fixLabel) : "";
         const fixBtn = fixWords
           ? `<button type="button" class="fixbtn" data-act="autofix" data-key="${esc(it.key)}" ${this._fixing ? "disabled" : ""}>${esc(this._fixing === it.key ? "…" : fixWords)}</button>`

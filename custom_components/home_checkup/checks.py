@@ -31,6 +31,8 @@ from homeassistant.loader import async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ALERT_CLASSES,
+    ALERT_ORDER,
     SECURITY_FIXES,
     BACKUP_FRESH,
     BACKUP_OLD,
@@ -1510,6 +1512,118 @@ def check_security(
     ]
 
 
+# ---- Alerts that never ran ----------------------------------------------------------------------------------------
+
+
+def _walk_steps(steps: Any):
+    """Every step of an action list, also inside choose, if, parallel, repeat and sequence."""
+    if isinstance(steps, dict):
+        steps = [steps]
+    if not isinstance(steps, list):
+        return
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        yield step
+        for key in ("then", "else", "sequence", "parallel", "default"):
+            yield from _walk_steps(step.get(key))
+        for option in step.get("choose") or []:
+            if isinstance(option, dict):
+                yield from _walk_steps(option.get("sequence"))
+        if isinstance(step.get("repeat"), dict):
+            yield from _walk_steps(step["repeat"].get("sequence"))
+
+
+def _message_target(config: dict[str, Any]) -> tuple[bool, str]:
+    """(it sends a message, the one service a test may use). A phone comes first, so a test reaches one person."""
+    sends = False
+    services: list[str] = []
+    for step in _walk_steps(config.get("actions", config.get("action"))):
+        action = str(step.get("action") or step.get("service") or "")
+        if action.startswith(("notify.", "tts.", "persistent_notification.create")) or action.endswith(".announce"):
+            sends = True
+        if action.startswith("notify.") and action not in ("notify.send_message",) and "{" not in action:
+            services.append(action)
+        elif action == "persistent_notification.create":
+            services.append(action)
+    services.sort(key=lambda a: (not a.startswith("notify.mobile_app_"), a == "persistent_notification.create"))
+    return sends, services[0] if services else ""
+
+
+def _trigger_entities(config: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    triggers = config.get("triggers", config.get("trigger")) or []
+    for trigger in triggers if isinstance(triggers, list) else [triggers]:
+        if not isinstance(trigger, dict):
+            continue
+        ids = trigger.get("entity_id") or []
+        found.extend([ids] if isinstance(ids, str) else [i for i in ids if isinstance(i, str)])
+    return found
+
+
+def target_name(service: str) -> str:
+    """notify.mobile_app_radus_iphone -> "Radus iphone". The Home Assistant notification list has its own name."""
+    if service == "persistent_notification.create":
+        return "Notifications"
+    return service.removeprefix("notify.").removeprefix("mobile_app_").replace("_", " ").strip().capitalize()
+
+
+def check_silent_alerts(hass: HomeAssistant, keep: frozenset[str] = frozenset()) -> list[Finding]:
+    """Leak, smoke, gas and door alerts that never ran, so nobody knows that they work. Shown, not counted.
+
+    A test sends one message marked as a test, to one place the alert itself uses. It never runs the automation.
+    """
+    items: list[Item] = []
+    for state in hass.states.async_all("automation"):
+        if state.state != "on" or state.attributes.get(ATTR_RESTORED) or state.attributes.get("last_triggered"):
+            continue
+        key = f"alert:{state.entity_id}"
+        if key in keep:
+            continue
+        config = _automation_config(hass, state.entity_id)
+        if not config:
+            continue
+        kinds = set()
+        for entity_id in _trigger_entities(config):
+            sensor = hass.states.get(entity_id)
+            device_class = sensor.attributes.get("device_class") if sensor else None
+            if entity_id.startswith("binary_sensor.") and device_class in ALERT_CLASSES:
+                kinds.add(ALERT_CLASSES[device_class])
+        if not kinds:
+            continue
+        sends, service = _message_target(config)
+        if not sends:
+            continue
+        kind = next(k for k in ALERT_ORDER if k in kinds)
+        auto_id = state.attributes.get("id")
+        items.append(
+            Item(
+                key=key,
+                name=str(state.attributes.get(ATTR_FRIENDLY_NAME) or state.entity_id),
+                id=state.entity_id,
+                info="Never ran",
+                link=f"/config/automation/edit/{auto_id}" if auto_id else "/config/automation/dashboard",
+                hint=f"alert_{kind}",
+                fix="test" if service else "",
+                to=service,
+                to_name=target_name(service) if service else "",
+            )
+        )
+    if not items:
+        return []
+    items.sort(key=lambda i: (ALERT_ORDER.index(i.hint.removeprefix("alert_")), i.name.lower()))
+    return [
+        Finding(
+            kind="silent_alerts",
+            title=f"{_plural(len(items), 'alert has', 'alerts have')} never run",
+            detail="Nobody knows yet if they work. A test sends one message, marked as a test.",
+            severity="info",
+            link="/config/automation/dashboard",
+            items=items,
+        )
+    ]
+
+
 # ---- 9. Devices that could have an area ---------------------------------------------------------------------------
 
 
@@ -2181,6 +2295,7 @@ def run_checks(
         lambda: check_updates(hass, kept, update_notes),
         lambda: check_areas(hass, kept),
         lambda: check_idle_automations(hass, kept),
+        lambda: check_silent_alerts(hass, kept),
         lambda: check_backup(hass, kept, backup),
         lambda: check_storage(kept, storage, storage_samples, now),
         lambda: check_history(hass, kept, changes, now),
@@ -2196,6 +2311,14 @@ def run_checks(
                 _LOGGER.warning("A Home Checkup check could not run. Please report it.", exc_info=True)
             else:
                 _LOGGER.debug("A Home Checkup check failed", exc_info=True)
+    # An alert that never ran is on its own list, with a test. It is not also an idle automation.
+    alerts = {i.id for f in findings if f.kind == "silent_alerts" for i in f.items}
+    if alerts:
+        for finding in findings:
+            if finding.kind == "idle_automations":
+                finding.items = [i for i in finding.items if i.id not in alerts]
+                finding.title = f"{_plural(len(finding.items), 'automation')} did not run for a long time"
+        findings = [f for f in findings if f.kind != "idle_automations" or f.items]
     try:
         # Last, because it reads the other answers.
         findings.extend(check_before_update(hass, findings, backup, now, kept))

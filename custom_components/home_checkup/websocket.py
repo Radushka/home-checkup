@@ -39,6 +39,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_fix_device,
         ws_fix_area,
         ws_reload_entry,
+        ws_test_alert,
         ws_settings,
         ws_set_settings,
         ws_restart,
@@ -243,6 +244,16 @@ async def ws_reload_entry(hass: HomeAssistant, connection: websocket_api.ActiveC
         started = await checkup.async_reload_entry(msg["key"])
         checkup.refresh()
         connection.send_result(msg["id"], {"started": started, "report": _report(checkup, connection)})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_alert", vol.Required("key"): str})
+@websocket_api.async_response
+async def ws_test_alert(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send one test message for an alert that never ran. The automation does not run."""
+    if checkup := _checkup(hass, connection, msg):
+        sent_to = await checkup.async_test_alert(msg["key"])
+        connection.send_result(msg["id"], {"sent_to": sent_to, "report": _report(checkup, connection)})
 
 
 @websocket_api.require_admin

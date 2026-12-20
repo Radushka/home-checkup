@@ -29,7 +29,7 @@ UPDATE_HOUR = 4  # local time of the nightly install
 CHECK_GROUPS = {
     "integrations": ("failed_integrations",),
     "log": ("log_errors", "log_warnings", "log_stopped"),
-    "automations": ("broken_references", "idle_automations"),
+    "automations": ("broken_references", "idle_automations", "silent_alerts"),
     "leftovers": ("leftover_entities", "leftover_devices"),
     "offline": ("unavailable", "weak_signal"),
     "helpers": ("unused_helpers",),
@@ -139,3 +139,12 @@ LETTER_NAMES = 3  # names per line, then "and N more"
 SECURITY_FIXES = (
     "2026.12.2",  # 17 Dec 2026: a part that reads data had a serious security problem
 )
+
+# 0.6.30
+# Alerts that never ran: an automation that watches one of these sensors and sends a message.
+# The kind of alert, from the sensor's device class, most important first.
+ALERT_CLASSES = {
+    "moisture": "leak", "smoke": "smoke", "gas": "gas", "carbon_monoxide": "co", "safety": "safety",
+    "door": "door", "garage_door": "door", "window": "window",
+}
+ALERT_ORDER = ("leak", "smoke", "gas", "co", "safety", "door", "window")
